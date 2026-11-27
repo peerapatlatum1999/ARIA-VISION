@@ -15,6 +15,11 @@ jobs:
       - name: Extract project
         run: unzip -o aria-vision-download.zip -x '.github/*'
 
+      - name: Repair Android Source
+        run: |
+          sed -i 's/setOrientation(1)/setOrientation(LinearLayout.VERTICAL)/g' app/src/main/java/com/ariavision/lab/CaptureService.java
+          sed -i 's/setOrientation(1)/setOrientation(LinearLayout.VERTICAL)/g' app/src/main/java/com/ariavision/lab/MainActivity.java
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -22,8 +27,6 @@ jobs:
 
       - name: Verify Android SDK
         run: |
-          echo "$ANDROID_HOME"
-          ls "$ANDROID_HOME/platforms"
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
 
       - uses: gradle/actions/setup-gradle@v5
@@ -37,7 +40,11 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Check APK
-        run: gradle --no-daemon :app:lintDebug
+        run: |
+          gradle --no-daemon :app:lintDebug || {
+            find app/build -name lint-results-debug.txt -exec cat {} \;
+            exit 1
+          }
 
       - uses: actions/upload-artifact@v6
         with:
